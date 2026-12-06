@@ -90,6 +90,8 @@ release simply by calling:
 npm run release
 ```
 
+The release configuration keeps only the three newest `common.news` entries in `io-package.json`.
+
 Additional command line options for the release script are explained in the
 [release-script documentation](https://github.com/AlCalzone/release-script#command-line).
 

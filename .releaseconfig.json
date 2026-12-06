@@ -1,6 +1,7 @@
 {
 	"plugins": ["iobroker", "license", "manual-review"],
 	"addPlaceholder": true,
+	"numNews": 3,
 	"exec": {
 		"before_commit": "npm run build"
 	}

@@ -41,58 +41,6 @@
         "pl": "Przetłumaczono logi, dodano 11-języczne i18n dla obiektów dynamicznych i ulepszono dokumentację",
         "uk": "Перекладено логи, додано 11-мовну i18n для динамічних об'єктів та покращено документацію",
         "zh-cn": "已翻译日志，为动态对象添加了 11 种语言的 i18n 支持，并改进了文档"
-      },
-      "0.1.9": {
-        "en": "Adjusted minimum Node.js version to 22",
-        "de": "Mindestversion von Node.js auf 22 angepasst",
-        "ru": "Минимальная версия Node.js скорректирована до 22",
-        "pt": "Versão mínima do Node.js ajustada a 22",
-        "nl": "Minimale versie van Node.js aangepast naar 22",
-        "fr": "Version minimale de Node.js ajustée à 22",
-        "it": "Versione minima di Node.js a 22",
-        "es": "Se ajustó la versión mínima de Node.js a 22",
-        "pl": "Dostosowano minimalną wersję Node.js do 22",
-        "uk": "Скоригована мінімальна версія Node.js до 22",
-        "zh-cn": "将 Node.js 的最低版本调整为 22"
-      },
-      "0.1.8": {
-        "en": "Fixed state roles and added missing translations for object definitions",
-        "de": "Statusrollen und fehlende Übersetzungen für Objektdefinitionen",
-        "ru": "Исправлены роли состояний и добавлены недостающие переводы для определений объектов",
-        "pt": "Funções de estado fixas e traduções ausentes para definições de objetos",
-        "nl": "Statusrollen opgelost en ontbrekende vertalingen toegevoegd voor objectdefinities",
-        "fr": "Rôles d'état fixes et traductions manquantes pour les définitions d'objets",
-        "it": "Ruoli fissi e traduzioni mancanti per le definizioni degli oggetti",
-        "es": "Fijó los roles estatales y añadió las traducciones que faltaban",
-        "pl": "Naprawiono role stanu i dodano brakujące tłumaczenia dla definicji obiektów",
-        "uk": "Виправлені ролі стану та додані відсутні переклади для визначень об'єктів",
-        "zh-cn": "修复了状态角色并添加了对象定义缺失的翻译"
-      },
-      "0.1.6": {
-        "en": "Updated required Node.js version to >= 24",
-        "de": "Benötigte Node.js auf >= 24 aktualisiert",
-        "ru": "Требуемая версия Node.js обновлена до >= 24",
-        "pt": "Atualizou a versão Node.js para >= 24",
-        "nl": "De vereiste versie van Node.js is bijgewerkt naar >= 24",
-        "fr": "Version Node.js requise mise à jour à >= 24",
-        "it": "Aggiornamento richiesto di Node.js a >= 24",
-        "es": "Se actualizó la versión Node.js requerida a >= 24",
-        "pl": "Zaktualizowano wymaganą wersję Node.js do >= 24",
-        "uk": "Оновлена необхідна версія Node.js до>= 24",
-        "zh-cn": "将所需的 Node.js 版本更新为 >= 24"
-      },
-      "0.1.5": {
-        "en": "Cleaned up news section and resolved all repository checker issues",
-        "de": "News-Bereich bereinigt und Repository-Checker-Probleme gelöst",
-        "ru": "Очищен раздел новостей и устранены все проблемы с проверкой репозитория",
-        "pt": "Limpou a seção de notícias e resolveu todos os problemas",
-        "nl": "De nieuwsrubriek opgeruimd en alle problemen met de repository-checker opgelost",
-        "fr": "Section des actualités nettoyée et résolution de tous les problèmes de dépôt",
-        "it": "Ha ripulito la sezione notizie e risolto tutti i problemi",
-        "es": "Limpió la sección de noticias y resolvió todos los problemas del almacén",
-        "pl": "Oczyszczono sekcję wiadomości i rozwiązano wszystkie problemy z sprawdzaniem repozytorium",
-        "uk": "Очистив розділ новин та вирішено всі проблеми перевірки сховища",
-        "zh-cn": "清理了新闻栏目并解决了所有存储库检查器问题"
       }
     },
     "titleLang": {
