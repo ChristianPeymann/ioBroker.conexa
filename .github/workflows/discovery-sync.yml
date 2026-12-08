@@ -1,0 +1,255 @@
+name: Discovery upstream test and fork sync
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'discovery/**'
+      - '.github/workflows/discovery-sync.yml'
+  pull_request:
+    paths:
+      - 'discovery/**'
+  workflow_dispatch:
+    inputs:
+      push_to_fork:
+        description: Sync the fork after successful upstream checks
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout conexa
+        uses: actions/checkout@v4
+        with:
+          path: conexa
+          persist-credentials: false
+
+      - name: Detect upstream default branch
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          default_branch="$(gh api repos/ioBroker/ioBroker.discovery --jq '.default_branch')"
+          if [ -z "$default_branch" ]; then
+            echo "Could not determine the upstream default branch" >&2
+            exit 1
+          fi
+          echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout upstream discovery
+        uses: actions/checkout@v4
+        with:
+          repository: ioBroker/ioBroker.discovery
+          ref: ${{ steps.upstream.outputs.default_branch }}
+          path: discovery-repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Overlay conexa discovery source and tests
+        working-directory: discovery-repo
+        run: |
+          mkdir -p src test
+          cp -a ../conexa/discovery/src/. src/
+          cp -a ../conexa/discovery/test/. test/
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: discovery-repo/package-lock.json
+
+      - name: Install upstream dependencies
+        working-directory: discovery-repo
+        run: npm ci
+
+      - name: Build upstream discovery
+        working-directory: discovery-repo
+        run: npm run build
+
+      - name: Lint upstream discovery
+        working-directory: discovery-repo
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.lint ? 0 : 1)"; then
+            npm run lint
+          else
+            echo "Upstream package does not define a lint script; skipping."
+          fi
+
+      - name: Test upstream discovery
+        working-directory: discovery-repo
+        run: |
+          npm test
+          if node -e "process.exit(require('./package.json').scripts?.['test:integration'] ? 0 : 1)"; then
+            npm run test:integration
+          else
+            npx mocha --require ./test/mocha.setup.js "test/adapters/conexa.test.js" --exit
+          fi
+
+      - name: Check fork token health
+        id: token-health
+        if: github.event_name != 'pull_request'
+        env:
+          DISCOVERY_FORK_TOKEN: ${{ secrets.DISCOVERY_FORK_TOKEN }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          const output = (name, value) => {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
+          };
+          const summary = (text) => {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+          };
+          const invalidNotice =
+            'DISCOVERY_FORK_TOKEN is expired or invalid. Please regenerate the Fine-Grained PAT (iobroker-conexa-discovery-sync) and update the DISCOVERY_FORK_TOKEN repository secret.';
+
+          async function checkToken() {
+            const token = process.env.DISCOVERY_FORK_TOKEN;
+            if (!token) {
+              output('token_valid', 'false');
+              summary('Fork sync skipped because the `DISCOVERY_FORK_TOKEN` secret is not configured.');
+              return;
+            }
+
+            let response;
+            try {
+              response = await fetch('https://api.github.com/rate_limit', {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  Accept: 'application/vnd.github+json',
+                  'User-Agent': 'ioBroker-conexa-discovery-sync',
+                },
+                signal: AbortSignal.timeout(15000),
+              });
+            } catch (error) {
+              output('token_valid', 'false');
+              const message = `Could not verify DISCOVERY_FORK_TOKEN with GitHub: ${error.message}`;
+              process.stdout.write(`::warning::${message}\n`);
+              summary(`Token check could not reach GitHub; fork sync is skipped. ${message}`);
+              return;
+            }
+
+            if (response.status !== 200) {
+              output('token_valid', 'false');
+              process.stdout.write(`::warning::${invalidNotice}\n`);
+              summary(invalidNotice);
+              return;
+            }
+
+            output('token_valid', 'true');
+            const expiration = response.headers.get('github-authentication-token-expiration');
+            if (!expiration) {
+              summary('`DISCOVERY_FORK_TOKEN` is valid and has no expiration date configured.');
+              return;
+            }
+
+            const expirationTime = Date.parse(expiration);
+            if (Number.isNaN(expirationTime)) {
+              output('token_valid', 'false');
+              process.stdout.write('::warning::Could not parse the DISCOVERY_FORK_TOKEN expiration header; fork sync is skipped.\n');
+              summary(`Could not parse the token expiration header \`${expiration}\`; fork sync is skipped.`);
+              return;
+            }
+
+            const remainingDays = Math.ceil((expirationTime - Date.now()) / 86400000);
+            const expirationDate = new Date(expirationTime).toISOString();
+            summary(`\`DISCOVERY_FORK_TOKEN\` expires ${expirationDate} (${remainingDays} days remaining).`);
+            if (remainingDays <= 14) {
+              process.stdout.write('::warning::DISCOVERY_FORK_TOKEN expires in 14 days or fewer. Please regenerate it soon.\n');
+            }
+          }
+
+          checkToken().catch((error) => {
+            output('token_valid', 'false');
+            process.stderr.write(`${error.stack || error}\n`);
+            process.exitCode = 1;
+          });
+          NODE
+
+      - name: Sync discovery fork
+        if: >-
+          success() &&
+          steps.token-health.outputs.token_valid == 'true' &&
+          (
+            github.event_name == 'push' ||
+            (github.event_name == 'workflow_dispatch' && inputs.push_to_fork == true)
+          )
+        working-directory: discovery-repo
+        env:
+          DISCOVERY_FORK_TOKEN: ${{ secrets.DISCOVERY_FORK_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          askpass="$(mktemp)"
+          cat > "$askpass" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf 'x-access-token\n' ;;
+            *Password*) printf '%s\n' "$DISCOVERY_FORK_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$askpass"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+          trap 'rm -f "$GIT_ASKPASS"' EXIT
+
+          git remote add fork https://github.com/ChristianPeymann/ioBroker.discovery.git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          upstream_sha="$(git rev-parse HEAD)"
+          source_sha="$(git -C ../conexa rev-parse HEAD)"
+
+          remote_master_sha="$(git ls-remote --heads fork refs/heads/master | awk 'NR == 1 {print $1}')"
+          if [ "$remote_master_sha" = "$upstream_sha" ]; then
+            master_result="already current"
+          elif [ -n "$remote_master_sha" ]; then
+            git push fork "$upstream_sha:refs/heads/master" "--force-with-lease=refs/heads/master:$remote_master_sha"
+            master_result="updated to upstream"
+          else
+            git push fork "$upstream_sha:refs/heads/master" --force-with-lease=refs/heads/master:
+            master_result="created from upstream"
+          fi
+
+          git switch -c sync/conexa-detector
+          git add -- src/lib/adapters/conexa.ts test/adapters/conexa.test.js
+          if ! git diff --cached --quiet; then
+            git commit -m "Add CONEXA detector (ioBroker.conexa ${source_sha})"
+          fi
+
+          local_tree="$(git rev-parse 'HEAD^{tree}')"
+          remote_sync_sha="$(git ls-remote --heads fork refs/heads/sync/conexa-detector | awk 'NR == 1 {print $1}')"
+          if [ -n "$remote_sync_sha" ]; then
+            git fetch fork "+refs/heads/sync/conexa-detector:refs/remotes/fork/sync/conexa-detector"
+            remote_tree="$(git rev-parse 'refs/remotes/fork/sync/conexa-detector^{tree}')"
+          else
+            remote_tree=""
+          fi
+
+          if [ "$local_tree" = "$remote_tree" ]; then
+            branch_result="unchanged; no push needed"
+          elif [ -n "$remote_sync_sha" ]; then
+            git push fork HEAD:refs/heads/sync/conexa-detector "--force-with-lease=refs/heads/sync/conexa-detector:$remote_sync_sha"
+            branch_result="updated"
+          else
+            git push fork HEAD:refs/heads/sync/conexa-detector --force-with-lease=refs/heads/sync/conexa-detector:
+            branch_result="created"
+          fi
+
+          {
+            echo "### Discovery fork sync"
+            echo "- Fork \`master\`: ${master_result}."
+            echo "- \`sync/conexa-detector\`: ${branch_result}."
+            echo "- Upstream default branch: \`${{ steps.upstream.outputs.default_branch }}\` at \`${upstream_sha}\`."
+            echo "- Source \`ioBroker.conexa\` commit: \`${source_sha}\`."
+            echo "- No pull request was opened or modified."
+          } >> "$GITHUB_STEP_SUMMARY"
