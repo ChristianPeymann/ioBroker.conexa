@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout conexa
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: conexa
           persist-credentials: false
@@ -44,7 +44,7 @@ jobs:
           echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
 
       - name: Checkout upstream discovery
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ioBroker/ioBroker.discovery
           ref: ${{ steps.upstream.outputs.default_branch }}
