@@ -5,9 +5,6 @@ import config from '@iobroker/eslint-config';
 export default [
 	...config,
 	{
-		ignores: ['discovery/**'],
-	},
-	{
 		// specify files to exclude from linting here
 		ignores: [
 			'.dev-server/',
